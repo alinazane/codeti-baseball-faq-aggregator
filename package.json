@@ -1,0 +1,27 @@
+{
+  "name": "codeti-baseball-faq-aggregator",
+  "version": "1.0.0",
+  "description": "Aggregate unique FAQ questions for Baseball-Reference players whose names contain exactly 3 letter a's",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "tsx src/index.ts",
+    "fetch": "tsx src/index.ts --fetch-only",
+    "aggregate": "tsx src/index.ts --from-cache",
+    "wait-and-run": "tsx src/wait-and-run.ts",
+    "typecheck": "tsc --noEmit",
+    "selfcheck": "tsx src/selfcheck.ts"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cheerio": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}
