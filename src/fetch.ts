@@ -28,6 +28,14 @@ export function playerCachePath(playerPath: string, cwd = process.cwd()): string
   return path.join(cacheRoot(cwd), "players", relative);
 }
 
+/** Compact per-player FAQ extract (avoids keeping multi-MB HTML on disk). */
+export function faqCachePath(playerPath: string, cwd = process.cwd()): string {
+  const relative = playerPath
+    .replace(/^\/players\//, "")
+    .replace(/\.shtml$/i, ".json");
+  return path.join(cacheRoot(cwd), "faqs", relative);
+}
+
 async function exists(filePath: string): Promise<boolean> {
   try {
     await access(filePath);
@@ -97,7 +105,19 @@ export async function fetchHtml(
     const cookies = cookieHeader();
     if (cookies) headers.Cookie = cookies;
 
-    const response = await fetch(url, { headers });
+    let response: Response;
+    try {
+      response = await fetch(url, { headers });
+    } catch (err) {
+      if (attempt === MAX_RETRIES) throw err;
+      const waitMs = Math.min(10_000 * 2 ** attempt, 120_000);
+      console.error(
+        `\nNetwork error fetching ${url}. Retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt + 1}/${MAX_RETRIES})…`,
+      );
+      await sleep(waitMs);
+      continue;
+    }
+
     storeCookies(response);
 
     if (response.status === 429 || response.status === 503) {

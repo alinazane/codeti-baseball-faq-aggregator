@@ -1,9 +1,10 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { aggregateFaqs } from "./aggregate.js";
 import {
   BASE_URL,
   directoryCachePath,
+  faqCachePath,
   playerCachePath,
   readOrFetch,
 } from "./fetch.js";
@@ -117,32 +118,61 @@ async function loadPlayerFaqs(
 
   for (let i = 0; i < players.length; i += 1) {
     const player = players[i]!;
-    const filePath = playerCachePath(player.path);
+    const htmlPath = playerCachePath(player.path);
+    const faqPath = faqCachePath(player.path);
     process.stderr.write(
       `[${i + 1}/${players.length}] ${player.name}… `,
     );
 
+    // Prefer compact FAQ cache
+    if (!options.force) {
+      try {
+        const cached = JSON.parse(await readFile(faqPath, "utf8")) as {
+          questions?: string[];
+        };
+        if (Array.isArray(cached.questions)) {
+          process.stderr.write("faq-cache\n");
+          results.push({ player, questions: cached.questions });
+          continue;
+        }
+      } catch {
+        // miss — fall through
+      }
+    }
+
     let html: string;
     if (options.fromCache) {
-      const { readFile } = await import("node:fs/promises");
       try {
-        html = await readFile(filePath, "utf8");
-        process.stderr.write("cache\n");
+        html = await readFile(htmlPath, "utf8");
+        process.stderr.write("html-cache\n");
       } catch {
         throw new Error(
-          `Missing cached player page for ${player.name} at ${filePath}`,
+          `Missing cached data for ${player.name} (looked for ${faqPath} and ${htmlPath})`,
         );
       }
     } else {
-      const result = await readOrFetch(filePath, player.url, {
+      const result = await readOrFetch(htmlPath, player.url, {
         force: options.force,
         delayMs: options.delayMs,
       });
       html = result.html;
-      process.stderr.write(result.fromCache ? "cache\n" : "fetched\n");
+      process.stderr.write(result.fromCache ? "html-cache\n" : "fetched\n");
     }
 
     const questions = parsePlayerFaqQuestions(html);
+    await mkdir(path.dirname(faqPath), { recursive: true });
+    await writeFile(
+      faqPath,
+      JSON.stringify({ name: player.name, url: player.url, questions }, null, 2),
+      "utf8",
+    );
+    // Drop bulky HTML once FAQs are extracted to conserve disk
+    try {
+      await unlink(htmlPath);
+    } catch {
+      // ignore if already gone
+    }
+
     results.push({ player, questions });
   }
 
