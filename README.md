@@ -68,6 +68,3 @@ npx tsx src/selfcheck.ts
 - Node.js 18+
 - Network access to `www.baseball-reference.com` for the initial fetch
 
-## Debrief
-
-Please write your own short debrief in [`DEBRIEF.md`](./DEBRIEF.md) (the brief asks for that in your own words, not AI-generated).
